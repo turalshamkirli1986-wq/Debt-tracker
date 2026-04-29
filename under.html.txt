@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Debt Tracker - Auto Backup</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0 80px 0;
+            position: relative;
+        }
+
+        .dollar-rain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .dollar {
+            position: absolute;
+            top: -50px;
+            font-size: 24px;
+            animation: fall linear infinite;
+            opacity: 0.4;
+        }
+        @keyframes fall {
+            0% { top: -50px; transform: rotate(0deg); }
+            100% { top: 100%; transform: rotate(360deg); }
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 32px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: white;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .logo { font-size: 22px; font-weight: 700; }
+        .lang-currency { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .lang-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .lang-btn.active { background: white; color: #667eea; }
+        #currencySelect {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 6px 10px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        #currencySelect option { background: #667eea; color: white; }
+
+        .rate-info {
+            background: rgba(255,255,255,0.15);
+            border-radius: 16px;
+            padding: 8px 10px;
+            font-size: 11px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 15px;
+        }
+
+        .balance-row { display: flex; gap: 12px; }
+        .balance-card {
+            flex: 1;
+            background: rgba(255,255,255,0.15);
+            border-radius: 20px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .balance-label { font-size: 11px; opacity: 0.9; }
+        .balance-value { font-size: 18px; font-weight: 700; }
+        .positive { color: #10b981; }
+        .negative { color: #ef4444; }
+
+        .page { display: none; padding: 20px; }
+        .page.active { display: block; }
+
+        .debt-list { display: flex; flex-direction: column; gap: 10px; }
+        .debt-item {
+            background: white;
+            border-radius: 20px;
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            border: 1px solid #e9ecef;
+            transition: all 0.2s;
+        }
+        .debt-item:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .debt-name { font-size: 16px; font-weight: 600; color: #1e293b; }
+        .debt-right { display: flex; align-items: center; gap: 10px; }
+        .debt-amount { font-size: 15px; font-weight: 700; }
+        .delete-btn {
+            background: #fee2e2;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .new-debt-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 40px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 16px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-card {
+            background: white;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 32px;
+            padding: 24px;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .modal-card h3 { font-size: 22px; margin-bottom: 16px; }
+        
+        .debt-type-select {
+            display: flex;
+            gap: 12px;
+            margin: 15px 0;
+        }
+        .type-option {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 30px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .type-option.receivable { background: #f0fdf4; color: #10b981; }
+        .type-option.payable { background: #fef2f2; color: #ef4444; }
+        .type-option.selected { border-color: currentColor; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        
+        .currency-select {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .currency-select select, .currency-select input {
+            flex: 1;
+            padding: 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 24px;
+            font-size: 16px;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin: 16px 0;
+        }
+        .action-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .minus-btn { background: #fee2e2; color: #ef4444; }
+        .plus-btn { background: #d1fae5; color: #10b981; }
+        .comment-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 24px;
+            font-size: 14px;
+            margin: 12px 0;
+        }
+        .quick-btns {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .quick-btn {
+            flex: 1;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 6px 10px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .transaction-list {
+            max-height: 250px;
+            overflow-y: auto;
+            margin: 16px 0;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 12px;
+        }
+        .transaction-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 10px;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        .trans-date { font-size: 10px; color: #64748b; margin-top: 4px; }
+        .trans-comment { background: white; border-radius: 12px; padding: 4px 8px; margin-top: 4px; }
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .cancel-btn, .save-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 500;
+            border: none;
+        }
+        .cancel-btn { background: #e2e8f0; }
+        .save-btn { background: #667eea; color: white; }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            display: flex;
+            padding: 10px 16px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+            border-radius: 30px 30px 0 0;
+            z-index: 100;
+        }
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            padding: 8px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            color: #94a3b8;
+            border-radius: 30px;
+        }
+        .nav-item.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: #94a3b8;
+        }
+        .current-debt {
+            font-size: 26px;
+            font-weight: 700;
+            text-align: center;
+            padding: 12px;
+            background: #f1f5f9;
+            border-radius: 50px;
+            margin: 12px 0;
+        }
+        .settings-card {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 20px;
+        }
+        .backup-section {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+        .backup-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .backup-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .export-btn { background: #10b981; color: white; }
+        .import-btn { background: #3b82f6; color: white; }
+        .file-input { display: none; }
+        .rate-input-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .rate-input-group input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+        }
+        .save-rate-btn, .refresh-rate {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .auto-backup-info {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 8px 12px;
+            border-radius: 16px;
+            font-size: 11px;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="dollar-rain" id="dollarRain"></div>
+
+<div class="app">
+    <div class="header">
+        <div class="header-top">
+            <div class="logo">💰 Debt Tracker</div>
+            <div class="lang-currency">
+                <button class="lang-btn" data-lang="az">AZ</button>
+                <button class="lang-btn" data-lang="ru">RU</button>
+                <button class="lang-btn" data-lang="en">EN</button>
+                <select id="currencySelect">
+                    <option value="AZN">🇦🇿 AZN</option>
+                    <option value="USD">🇺🇸 USD</option>
+                    <option value="EUR">🇪🇺 EUR</option>
+                    <option value="TRY">🇹🇷 TRY</option>
+                    <option value="RUB">🇷🇺 RUB</option>
+                </select>
+            </div>
+        </div>
+        <div class="rate-info" id="rateInfo">
+            <span>💵 USD: 1.70</span>
+            <span>💶 EUR: 1.85</span>
+            <span>🇹🇷 TRY: 0.05</span>
+            <span>🇷🇺 RUB: 0.018</span>
+        </div>
+        <div class="balance-row">
+            <div class="balance-card" data-page="balance">
+                <div class="balance-label">Alacaq</div>
+                <div class="balance-value positive" id="headerReceivable">0</div>
+            </div>
+            <div class="balance-card" data-page="balance">
+                <div class="balance-label">Borc</div>
+                <div class="balance-value negative" id="headerPayable">0</div>
+            </div>
+            <div class="balance-card" data-page="balance">
+                <div class="balance-label">Net</div>
+                <div class="balance-value" id="headerNet">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="peoplePage" class="page active">
+        <div id="debtListContainer" class="debt-list"></div>
+        <button class="new-debt-btn" id="openNewDebtModal">+ Yeni borc</button>
+    </div>
+
+    <div id="balancePage" class="page">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 24px; padding: 20px; color: white;">
+            <h3 style="margin-bottom: 12px;">Tam Balans</h3>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span>Ümumi alacaq:</span><span id="totalReceivable" style="font-weight:700">0</span></div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span>Ümumi borc:</span><span id="totalPayable" style="font-weight:700">0</span></div>
+            <div style="display: flex; justify-content: space-between; padding-top: 10px; border-top:1px solid rgba(255,255,255,0.3);"><span>Net balans:</span><span id="netBalance" style="font-weight:700">0</span></div>
+        </div>
+    </div>
+
+    <div id="settingsPage" class="page">
+        <div class="settings-card">
+            <h3>Ayarlar</h3>
+            
+            <div style="background: white; border-radius: 16px; padding: 12px; margin-top: 16px;">
+                <h4>💱 Valyuta kursları (1 AZN)</h4>
+                <div id="currencyRatesList">1 AZN = 1.70 USD<br>1 AZN = 1.85 EUR<br>1 AZN = 0.05 TRY<br>1 AZN = 0.018 RUB</div>
+                <div class="rate-input-group">
+                    <input type="number" id="customUSD" step="0.01" placeholder="USD">
+                    <input type="number" id="customEUR" step="0.01" placeholder="EUR">
+                    <input type="number" id="customTRY" step="0.01" placeholder="TRY">
+                    <input type="number" id="customRUB" step="0.01" placeholder="RUB">
+                    <button class="save-rate-btn" id="saveCustomRatesBtn">Tətbiq et</button>
+                </div>
+                <button class="refresh-rate" id="resetDefaultRatesBtn" style="margin-top:10px;">🔁 Defolt kurslara qayıt</button>
+            </div>
+            
+            <div class="backup-section">
+                <h4>💾 Rezerv nüsxə (Backup)</h4>
+                <p style="font-size: 12px; color: #64748b; margin: 8px 0;">Hər dəyişiklikdə avtomatik backup yaradılır</p>
+                <div class="backup-buttons">
+                    <button class="backup-btn export-btn" id="exportBackupBtn">📤 Yüklə (Export)</button>
+                    <button class="backup-btn import-btn" id="importBackupBtn">📥 Yüklənmiş faylı bərpa et</button>
+                </div>
+                <input type="file" id="backupFileInput" class="file-input" accept=".json">
+                <div class="auto-backup-info" id="autoBackupInfo">
+                    💾 Avtomatik backup aktivdir
+                </div>
+            </div>
+            
+            <p style="margin: 16px 0; color: #64748b; font-size:13px">• Hər borc əlavəsində avtomatik JSON backup yaradılır<br>• Hər əməliyyatda şərh və tarix<br>• 5 valyuta dəstəyi</p>
+        </div>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <button class="nav-item active" data-page="people">👥 İnsanlar</button>
+    <button class="nav-item" data-page="balance">⚖️ Balans</button>
+    <button class="nav-item" data-page="settings">⚙️ Ayarlar</button>
+</div>
+
+<!-- Yeni borc modalı -->
+<div id="debtModal" class="modal">
+    <div class="modal-card">
+        <h3>Yeni borc</h3>
+        <input type="text" id="debtName" placeholder="Ad Soyad" style="width:100%; padding:14px; border-radius:24px; border:2px solid #e2e8f0; margin-bottom:12px;">
+        
+        <div class="debt-type-select">
+            <div class="type-option receivable" data-type="receivable">📥 Mənə borc (Alacaq)</div>
+            <div class="type-option payable" data-type="payable">📤 Mən borcluyam (Borc)</div>
+        </div>
+        
+        <div class="currency-select">
+            <select id="debtCurrency">
+                <option value="AZN">🇦🇿 AZN</option>
+                <option value="USD">🇺🇸 USD</option>
+                <option value="EUR">🇪🇺 EUR</option>
+                <option value="TRY">🇹🇷 TRY</option>
+                <option value="RUB">🇷🇺 RUB</option>
+            </select>
+            <input type="number" id="debtAmount" placeholder="Məbləğ" step="0.01">
+        </div>
+        <div class="modal-actions">
+            <button class="cancel-btn" id="closeModalBtn">Ləğv et</button>
+            <button class="save-btn" id="saveDebtBtn">Əlavə et</button>
+        </div>
+    </div>
+</div>
+
+<!-- Borc detalları modalı -->
+<div id="editDebtModal" class="modal">
+    <div class="modal-card">
+        <h3 id="editDebtName">Ad</h3>
+        <div class="current-debt" id="editCurrentAmount">0</div>
+        
+        <div style="background: #f1f5f9; border-radius: 16px; padding: 10px; margin: 10px 0; text-align: center; font-size: 13px;">
+            💡 <span id="logicHint">Alacaq: + artır, - azaldır | Borc: + artır, - azaldır</span>
+        </div>
+        
+        <div class="currency-select">
+            <select id="editCurrency">
+                <option value="AZN">AZN</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="TRY">TRY</option><option value="RUB">RUB</option>
+            </select>
+            <input type="number" id="transactionAmount" placeholder="Məbləğ" step="0.01" value="1">
+        </div>
+        <div class="action-buttons">
+            <button class="action-btn minus-btn" id="detailDecrement">− Azalt</button>
+            <button class="action-btn plus-btn" id="detailIncrement">+ Artır</button>
+        </div>
+        <textarea id="transactionComment" class="comment-input" rows="2" placeholder="Şərh..."></textarea>
+        <div class="quick-btns">
+            <button class="quick-btn" data-comment="Nağd pul">💰 Nağd</button>
+            <button class="quick-btn" data-comment="Bank köçürməsi">🏦 Bank</button>
+            <button class="quick-btn" data-comment="Hissə ödəniş">📉 Hissə</button>
+            <button class="quick-btn" data-comment="Tam ödəniş">✅ Tam</button>
+        </div>
+        <div class="transaction-list" id="transactionList"></div>
+        <div class="modal-actions">
+            <button class="cancel-btn" id="closeEditModalBtn">Bağla</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // DOLLAR RAIN
+    function startDollarRain() {
+        const container = document.getElementById('dollarRain');
+        if (!container) return;
+        const symbols = ['💵', '💶', '💷', '💴', '💰', '$', '€', '£'];
+        for (let i = 0; i < 40; i++) {
+            const dollar = document.createElement('div');
+            dollar.className = 'dollar';
+            dollar.innerHTML = symbols[Math.floor(Math.random() * symbols.length)];
+            dollar.style.left = Math.random() * 100 + '%';
+            dollar.style.fontSize = (15 + Math.random() * 30) + 'px';
+            dollar.style.animationDuration = (3 + Math.random() * 6) + 's';
+            dollar.style.animationDelay = (Math.random() * 10) + 's';
+            dollar.style.opacity = 0.2 + Math.random() * 0.5;
+            container.appendChild(dollar);
+        }
+    }
+
+    let debts = [];
+    let exchangeRates = { AZN: 1, USD: 1.70, EUR: 1.85, TRY: 0.05, RUB: 0.018 };
+    let currentDisplayCurrency = 'AZN';
+    let currentEditDebtId = null;
+    let selectedDebtType = 'receivable';
+    const STORAGE_KEY = 'debt_tracker_auto_backup';
+    const BACKUP_KEY = 'debt_tracker_backups';
+
+    function toAZN(amount, fromCurrency) {
+        if (fromCurrency === 'AZN') return amount;
+        const rate = exchangeRates[fromCurrency];
+        return amount * rate;
+    }
+
+    function fromAZN(amountAZN, toCurrency) {
+        if (toCurrency === 'AZN') return amountAZN;
+        const rate = exchangeRates[toCurrency];
+        return amountAZN / rate;
+    }
+
+    function formatMoney(amountAZN, targetCurrency) {
+        const converted = fromAZN(amountAZN, targetCurrency);
+        const symbols = { AZN: '₼', USD: '$', EUR: '€', TRY: '₺', RUB: '₽' };
+        return `${converted.toFixed(2)} ${symbols[targetCurrency] || targetCurrency}`;
+    }
+
+    function getDateTime() {
+        const now = new Date();
+        return `${now.toLocaleDateString()} ${now.toLocaleTimeString()}`;
+    }
+
+    // AVTOMATİK BACKUP - hər dəyişiklikdə
+    function createAutoBackup() {
+        const backupData = {
+            version: '1.0',
+            timestamp: new Date().toISOString(),
+            date: getDateTime(),
+            debts: JSON.parse(JSON.stringify(debts)),
+            exchangeRates: { ...exchangeRates }
+        };
+        const backupKey = `auto_backup_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}`;
+        const allBackups = JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}');
+        allBackups[backupKey] = backupData;
+        // Son 20 backup saxla
+        const keys = Object.keys(allBackups).sort().reverse();
+        if (keys.length > 20) {
+            keys.slice(20).forEach(k => delete allBackups[k]);
+        }
+        localStorage.setItem(BACKUP_KEY, JSON.stringify(allBackups));
+        
+        // Görünən xəbərdarlıq
+        const infoDiv = document.getElementById('autoBackupInfo');
+        if (infoDiv) {
+            infoDiv.innerHTML = `💾 Avtomatik backup yaradıldı (${getDateTime()})`;
+            setTimeout(() => {
+                if (infoDiv) infoDiv.innerHTML = '💾 Avtomatik backup aktivdir';
+            }, 3000);
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(debts));
+        createAutoBackup();
+    }
+
+    function loadData() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+            try {
+                debts = JSON.parse(stored);
+                debts.forEach(d => { if (!d.transactions) d.transactions = []; });
+            } catch(e) { debts = []; }
+        } else {
+            debts = [];
+        }
+        renderAll();
+    }
+
+    function renderAll() {
+        renderPeopleList();
+        renderBalance();
+        updateLogicHint();
+    }
+
+    function updateLogicHint() {
+        const hintDiv = document.getElementById('logicHint');
+        if (hintDiv) {
+            hintDiv.innerHTML = `💡 Alacaq: + artır, - azaldır | Borc: + artır (daha çox borc), - azaldır (ödəniş)`;
+        }
+    }
+
+    function renderPeopleList() {
+        const container = document.getElementById('debtListContainer');
+        if (!container) return;
+        if (debts.length === 0) {
+            container.innerHTML = '<div class="empty-state">💰 Heç bir borc yoxdur<br>➕ Yeni borc əlavə edin</div>';
+            return;
+        }
+        let html = '';
+        debts.forEach(debt => {
+            const isPositive = debt.amount > 0;
+            const sign = isPositive ? '+' : '';
+            const cls = isPositive ? 'positive' : 'negative';
+            const amount = formatMoney(Math.abs(debt.amount), currentDisplayCurrency);
+            html += `<div class="debt-item" data-id="${debt.id}">
+                        <span class="debt-name">${escapeHtml(debt.name)}</span>
+                        <div class="debt-right">
+                            <span class="debt-amount ${cls}">${sign}${amount}</span>
+                            <button class="delete-btn" data-id="${debt.id}">🗑️</button>
+                        </div>
+                    </div>`;
+        });
+        container.innerHTML = html;
+
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = parseInt(btn.dataset.id);
+                if (confirm('Silək?')) {
+                    debts = debts.filter(d => d.id !== id);
+                    saveData();
+                    renderAll();
+                    if (currentEditDebtId === id) closeEditModal();
+                }
+            });
+        });
+
+        document.querySelectorAll('.debt-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                if (e.target.classList.contains('delete-btn')) return;
+                const id = parseInt(item.dataset.id);
+                openEditModal(id);
+            });
+        });
+    }
+
+    function renderBalance() {
+        let totalAZN = 0, recAZN = 0, payAZN = 0;
+        debts.forEach(d => {
+            totalAZN += d.amount;
+            if (d.amount > 0) recAZN += d.amount;
+            else payAZN += Math.abs(d.amount);
+        });
+        document.getElementById('headerReceivable').innerHTML = `+ ${formatMoney(recAZN, currentDisplayCurrency)}`;
+        document.getElementById('headerPayable').innerHTML = `- ${formatMoney(payAZN, currentDisplayCurrency)}`;
+        document.getElementById('headerNet').innerHTML = totalAZN >= 0 ? `+ ${formatMoney(totalAZN, currentDisplayCurrency)}` : `- ${formatMoney(Math.abs(totalAZN), currentDisplayCurrency)}`;
+        document.getElementById('totalReceivable').innerHTML = `+ ${formatMoney(recAZN, currentDisplayCurrency)}`;
+        document.getElementById('totalPayable').innerHTML = `- ${formatMoney(payAZN, currentDisplayCurrency)}`;
+        document.getElementById('netBalance').innerHTML = totalAZN >= 0 ? `+ ${formatMoney(totalAZN, currentDisplayCurrency)}` : `- ${formatMoney(Math.abs(totalAZN), currentDisplayCurrency)}`;
+    }
+
+    function openEditModal(id) {
+        const debt = debts.find(d => d.id === id);
+        if (!debt) return;
+        currentEditDebtId = id;
+        document.getElementById('editDebtName').innerText = debt.name;
+        document.getElementById('editCurrency').value = debt.currency || 'AZN';
+        document.getElementById('editCurrentAmount').innerHTML = formatMoney(Math.abs(debt.amount), currentDisplayCurrency) + (debt.amount > 0 ? ' (alacaq)' : ' (borc)');
+        renderTransactionHistory(debt);
+        document.getElementById('editDebtModal').style.display = 'flex';
+        document.getElementById('transactionComment').value = '';
+        document.getElementById('transactionAmount').value = '1';
+    }
+
+    function renderTransactionHistory(debt) {
+        const container = document.getElementById('transactionList');
+        if (!debt.transactions || debt.transactions.length === 0) {
+            container.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:16px;">Heç bir əməliyyat yoxdur</div>';
+            return;
+        }
+        let html = '';
+        [...debt.transactions].reverse().forEach(t => {
+            const sign = t.delta > 0 ? '+' : '-';
+            html += `<div class="transaction-item">
+                        <div>${sign}${formatMoney(Math.abs(t.delta), currentDisplayCurrency)} → ${formatMoney(t.newBalance, currentDisplayCurrency)}</div>
+                        <div class="trans-date">📅 ${t.dateStr}</div>
+                        <div class="trans-comment">💬 ${escapeHtml(t.comment || '-')}</div>
+                    </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    // ƏMƏLİYYAT - HƏM ALACAQ HƏM BORC ÜÇÜN DÜZGÜN İŞLEYİR
+    function addTransaction(deltaMultiplier) {
+        if (!currentEditDebtId) return;
+        let amount = parseFloat(document.getElementById('transactionAmount').value);
+        let currency = document.getElementById('editCurrency').value;
+        let comment = document.getElementById('transactionComment').value;
+        if (isNaN(amount) || amount === 0) { alert('Məbləğ daxil edin!'); return; }
+        if (!comment.trim()) { alert('Şərh yazın!'); return; }
+        
+        let amountAZN = toAZN(amount, currency);
+        let index = debts.findIndex(d => d.id === currentEditDebtId);
+        if (index === -1) return;
+        
+        let currentAmountAZN = debts[index].amount;
+        let delta = amountAZN * deltaMultiplier;
+        let newAmountAZN = currentAmountAZN + delta;
+        
+        if (Math.abs(newAmountAZN) < 0.01) newAmountAZN = 0;
+        if (newAmountAZN === 0) {
+            if (confirm('Məbləğ sıfır olacaq. Silək?')) {
+                debts.splice(index, 1);
+                saveData();
+                renderAll();
+                closeEditModal();
+                return;
+            } else return;
+        }
+        
+        debts[index].amount = newAmountAZN;
+        if (!debts[index].transactions) debts[index].transactions = [];
+        debts[index].transactions.push({ id: Date.now(), dateStr: getDateTime(), delta: delta, newBalance: newAmountAZN, comment: comment.trim() });
+        saveData();
+        renderAll();
+        document.getElementById('editCurrentAmount').innerHTML = formatMoney(Math.abs(newAmountAZN), currentDisplayCurrency) + (newAmountAZN > 0 ? ' (alacaq)' : ' (borc)');
+        renderTransactionHistory(debts[index]);
+        document.getElementById('transactionComment').value = '';
+    }
+
+    function addNewDebt(name, amount, currency, type) {
+        if (!name.trim()) { alert('Ad daxil edin'); return false; }
+        let numeric = parseFloat(amount);
+        if (isNaN(numeric) || numeric === 0) { alert('Məbləğ daxil edin'); return false; }
+        let amountAZN = toAZN(Math.abs(numeric), currency);
+        let finalAmount = type === 'receivable' ? amountAZN : -amountAZN;
+        let newDebt = { id: Date.now(), name: name.trim(), amount: finalAmount, currency: currency, transactions: [] };
+        newDebt.transactions.push({ id: Date.now(), dateStr: getDateTime(), delta: finalAmount, newBalance: finalAmount, comment: 'İlkin borc' });
+        debts.push(newDebt);
+        saveData();  // Burada avtomatik backup yaradılır
+        renderAll();
+        return true;
+    }
+
+    function exportBackup() {
+        const backupData = { version: '1.0', date: new Date().toISOString(), debts: debts, exchangeRates: exchangeRates };
+        const dataStr = JSON.stringify(backupData, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `debt_backup_${new Date().toISOString().slice(0,19)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        alert('Backup faylı yükləndi!');
+    }
+
+    function importBackup(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const backupData = JSON.parse(e.target.result);
+                if (backupData.debts && Array.isArray(backupData.debts)) {
+                    debts = backupData.debts;
+                    debts.forEach(d => { if (!d.transactions) d.transactions = []; });
+                    if (backupData.exchangeRates) {
+                        exchangeRates = { ...exchangeRates, ...backupData.exchangeRates };
+                        localStorage.setItem('exchangeRates', JSON.stringify(exchangeRates));
+                        updateRateDisplay();
+                    }
+                    saveData();
+                    renderAll();
+                    alert('Backup uğurla bərpa edildi!');
+                } else { alert('Yanlış fayl formatı!'); }
+            } catch(err) { alert('Fayl oxunarkən xəta!'); }
+        };
+        reader.readAsText(file);
+    }
+
+    function updateRateDisplay() {
+        const rateDiv = document.getElementById('currencyRatesList');
+        if (rateDiv) rateDiv.innerHTML = `1 AZN = ${exchangeRates.USD.toFixed(4)} USD<br>1 AZN = ${exchangeRates.EUR.toFixed(4)} EUR<br>1 AZN = ${exchangeRates.TRY.toFixed(2)} TRY<br>1 AZN = ${exchangeRates.RUB.toFixed(2)} RUB`;
+        const rateInfo = document.getElementById('rateInfo');
+        if (rateInfo) rateInfo.innerHTML = `<span>💵 USD: ${exchangeRates.USD.toFixed(2)}</span><span>💶 EUR: ${exchangeRates.EUR.toFixed(2)}</span><span>🇹🇷 TRY: ${exchangeRates.TRY.toFixed(2)}</span><span>🇷🇺 RUB: ${exchangeRates.RUB.toFixed(2)}</span>`;
+    }
+
+    function setCurrency(currency) { currentDisplayCurrency = currency; renderAll(); }
+    function closeEditModal() { document.getElementById('editDebtModal').style.display = 'none'; currentEditDebtId = null; }
+    function showPage(page) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById(page + 'Page').classList.add('active'); document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.page === page)); if (page === 'balance') renderBalance(); }
+    function escapeHtml(str) { return str.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m])); }
+
+    function saveCustomRates() {
+        let usd = parseFloat(document.getElementById('customUSD').value);
+        let eur = parseFloat(document.getElementById('customEUR').value);
+        let tryRate = parseFloat(document.getElementById('customTRY').value);
+        let rub = parseFloat(document.getElementById('customRUB').value);
+        if (!isNaN(usd) && usd > 0) exchangeRates.USD = usd;
+        if (!isNaN(eur) && eur > 0) exchangeRates.EUR = eur;
+        if (!isNaN(tryRate) && tryRate > 0) exchangeRates.TRY = tryRate;
+        if (!isNaN(rub) && rub > 0) exchangeRates.RUB = rub;
+        localStorage.setItem('exchangeRates', JSON.stringify(exchangeRates));
+        updateRateDisplay();
+        renderAll();
+        alert('Kurslar yeniləndi!');
+    }
+
+    function resetDefaultRates() {
+        exchangeRates = { AZN: 1, USD: 1.70, EUR: 1.85, TRY: 0.05, RUB: 0.018 };
+        localStorage.setItem('exchangeRates', JSON.stringify(exchangeRates));
+        updateRateDisplay();
+        renderAll();
+        alert('Defolt kurslar bərpa edildi');
+    }
+
+    // EVENT LISTENERS
+    document.getElementById('openNewDebtModal').onclick = () => {
+        selectedDebtType = 'receivable';
+        document.querySelectorAll('.type-option').forEach(opt => opt.classList.remove('selected'));
+        document.querySelector('.type-option.receivable').classList.add('selected');
+        document.getElementById('debtModal').style.display = 'flex';
+    };
+    document.getElementById('closeModalBtn').onclick = () => document.getElementById('debtModal').style.display = 'none';
+    document.getElementById('closeEditModalBtn').onclick = closeEditModal;
+    document.querySelectorAll('.type-option').forEach(opt => { opt.onclick = () => { document.querySelectorAll('.type-option').forEach(o => o.classList.remove('selected')); opt.classList.add('selected'); selectedDebtType = opt.dataset.type; }; });
+    document.getElementById('saveDebtBtn').onclick = () => { let name = document.getElementById('debtName').value, amount = document.getElementById('debtAmount').value, currency = document.getElementById('debtCurrency').value; if (addNewDebt(name, amount, currency, selectedDebtType)) { document.getElementById('debtModal').style.display = 'none'; document.getElementById('debtName').value = ''; document.getElementById('debtAmount').value = ''; } };
+    document.getElementById('detailDecrement').onclick = () => addTransaction(-1);
+    document.getElementById('detailIncrement').onclick = () => addTransaction(1);
+    document.getElementById('saveCustomRatesBtn').onclick = saveCustomRates;
+    document.getElementById('resetDefaultRatesBtn').onclick = resetDefaultRates;
+    document.getElementById('currencySelect').onchange = (e) => setCurrency(e.target.value);
+    document.getElementById('exportBackupBtn').onclick = exportBackup;
+    document.getElementById('importBackupBtn').onclick = () => document.getElementById('backupFileInput').click();
+    document.getElementById('backupFileInput').onchange = (e) => { if (e.target.files && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ''; } };
+    document.querySelectorAll('.nav-item').forEach(btn => btn.onclick = () => showPage(btn.dataset.page));
+    document.querySelectorAll('.balance-card').forEach(card => card.onclick = () => showPage('balance'));
+    document.querySelectorAll('.quick-btn').forEach(btn => btn.onclick = () => document.getElementById('transactionComment').value = btn.dataset.comment);
+    window.onclick = (e) => { if (e.target.classList.contains('modal')) e.target.style.display = 'none'; };
+
+    const savedRates = localStorage.getItem('exchangeRates');
+    if (savedRates) { try { exchangeRates = { ...exchangeRates, ...JSON.parse(savedRates) }; } catch(e) {} }
+    updateRateDisplay();
+    startDollarRain();
+    loadData();
+    showPage('people');
+</script>
+</body>
+</html>
